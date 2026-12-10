@@ -62,13 +62,12 @@ target 'detectionapp' do
     end
 
     # fmt's FMT_STRING consteval checks fail to compile under newer Xcode/Clang
-    # (vendored fmt version predates the fix). Disable the compile-time check.
+    # (vendored fmt version predates the fix). Other pods (glog) include fmt's
+    # headers directly, so the define must apply to every target, not just fmt's.
     installer.pods_project.targets.each do |target|
-      if target.name == 'fmt'
-        target.build_configurations.each do |config|
-          config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
-          config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FMT_CONSTEVAL='
-        end
+      target.build_configurations.each do |config|
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FMT_CONSTEVAL='
       end
     end
   end
