@@ -60,5 +60,16 @@ target 'detectionapp' do
         end
       end
     end
+
+    # fmt's FMT_STRING consteval checks fail to compile under newer Xcode/Clang
+    # (vendored fmt version predates the fix). Disable the compile-time check.
+    installer.pods_project.targets.each do |target|
+      if target.name == 'fmt'
+        target.build_configurations.each do |config|
+          config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
+          config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FMT_CONSTEVAL='
+        end
+      end
+    end
   end
 end
