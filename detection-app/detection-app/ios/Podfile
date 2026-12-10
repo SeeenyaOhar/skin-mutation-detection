@@ -61,13 +61,15 @@ target 'detectionapp' do
       end
     end
 
-    # fmt's FMT_STRING consteval checks fail to compile under newer Xcode/Clang
-    # (vendored fmt version predates the fix). Other pods (glog) include fmt's
-    # headers directly, so the define must apply to every target, not just fmt's.
+    # fmt 11.0.2's FMT_STRING consteval check fails under Apple clang 21 (Xcode 26.x):
+    # https://github.com/fmtlib/fmt/issues/4740 — fmt only disables the consteval
+    # path when compiled as C++17 (it checks FMT_CPLUSPLUS before any compiler
+    # flag, a -D define does not override it), so force C++17 on fmt's own target.
+    # Scoped to 'fmt' only — forcing it project-wide risks breaking RN/Folly's C++20 use.
     installer.pods_project.targets.each do |target|
+      next unless target.name == 'fmt'
       target.build_configurations.each do |config|
-        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
-        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] << 'FMT_CONSTEVAL='
+        config.build_settings['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++17'
       end
     end
   end
