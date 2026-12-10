@@ -1,6 +1,58 @@
-# Welcome to your Expo app 👋
+# Detection app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo RN app: on-device MedSigLIP-448 skin-lesion classifier + LUPI cross-modal-disagreement
+abstention + attention heatmap. See `thesis/` for the research this is built from.
+
+## Required: serve the model file first
+
+The MedSigLIP+LUPI model (`thesis/export_mobile/medsiglip_lupi_edge.tflite`, ~1.7GB fp32)
+is too big to bundle into the app, so it's loaded over HTTP at runtime instead of via
+`require(...)`. The app won't load any model until this server is running and reachable.
+
+1. Laptop and phone must be on the **same Wi-Fi/LAN**.
+2. On the laptop, serve the model file:
+
+   ```bash
+   cd thesis/export_mobile
+   python3 -m http.server 8787 --bind 0.0.0.0
+   ```
+
+3. Find the laptop's LAN IP:
+
+   ```bash
+   ipconfig getifaddr en0
+   ```
+
+4. Open `constants/MedSiglip.ts` and set `MODEL_URL` to that IP:
+
+   ```ts
+   export const MODEL_URL = 'http://<laptop-lan-ip>:8787/medsiglip_lupi_edge.tflite';
+   ```
+
+   Re-set this every time the laptop's LAN IP changes (new network, DHCP renewal, etc).
+
+5. Confirm it's reachable from the phone's browser before running the app:
+   `http://<laptop-lan-ip>:8787/medsiglip_lupi_edge.tflite` should start downloading a huge file.
+
+If this model file doesn't exist yet, rebuild it:
+
+```bash
+cd thesis/export_mobile
+HF_TOKEN=<hf token with access to google/medsiglip-448> ./.venv/bin/python3 build_combined_model.py   # sanity check
+HF_TOKEN=<hf token> ./.venv/bin/python3 export_onnx.py                                                 # -> medsiglip_lupi.onnx
+./.venv/bin/python3 - <<'EOF'
+import torch, litert_torch
+from build_combined_model import build
+m = build()
+x = (torch.zeros(1, 3, 448, 448, dtype=torch.float32),)
+litert_torch.convert(m, x).export("medsiglip_lupi_edge.tflite")
+EOF
+```
+
+## Native build required (not Expo Go)
+
+`react-native-fast-tflite` and `react-native-vision-camera` need native modules Expo Go
+doesn't ship. Use a dev client / native build, not `npx expo start` + Expo Go.
 
 ## Get started
 
@@ -10,13 +62,21 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Start the app
+2. Build and run the native dev client on your device (physical device recommended --
+   camera + on-device inference don't work in a simulator the way they do on real hardware):
 
    ```bash
-   npx expo start
+   npx expo run:ios      # or
+   npx expo run:android
    ```
 
-In the output, you'll find options to open the app in a
+3. For subsequent runs, once the dev client is installed on the device, just start Metro:
+
+   ```bash
+   npx expo start --dev-client
+   ```
+
+Options also available (see links below):
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)
 - [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
